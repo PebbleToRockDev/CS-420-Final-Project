@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sorting Visualizer</title>
+<style>
+  :root{
+    --bg: #0f1117;
+    --panel: #181b24;
+    --accent: #ff4d6d;
+    --text: #e8e8ef;
+    --muted: #8a8d9a;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+    min-height: 100vh;
+  }
+
+  h1{
+    margin: 0 0 16px 0;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  /* ---------- controls ---------- */
+  #controls{
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    align-items: center;
+    margin-bottom: 20px;
+    max-width: 1000px;
+  }
+
+  .ctrl-group{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ctrl-group label{
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+  }
+
+  select, input[type="range"]{
+    background: #232733;
+    color: var(--text);
+    border: 1px solid #333847;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  input[type="range"]{
+    padding: 0;
+    width: 140px;
+  }
+
+  button{
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s ease, opacity 0.1s ease;
+  }
+  button:hover{ opacity: 0.85; }
+  button:active{ transform: scale(0.96); }
+  button.secondary{
+    background: #2a2e3a;
+    color: var(--text);
+  }
+
+  .toggle-row{
+    display: flex;
+    gap: 8px;
+  }
+  .toggle-row label{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  /* ---------- visualizer area ---------- */
+  #arena{
+    display: flex;
+    gap: 24px;
+    width: 100%;
+    max-width: 1300px;
+    justify-content: center;
+  }
+
+  .lane{
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 16px;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .lane-header{
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    align-items: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .lane-header .algo-name{
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .stats{
+    display: flex;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .stats span b{ color: var(--text); }
+
+  .vizbox{
+    position: relative;
+    width: 100%;
+    height: 360px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  /* linear bars */
+  .vizbox.linear{
+    align-items: flex-end;
+    gap: 2px;
+  }
+
+  .bar{
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    transition: background-color 0.05s linear;
+  }
+
+  /* radial mode uses an SVG instead of bars, injected via JS */
+  .vizbox.radial svg{
+    width: 100%;
+    height: 100%;
+  }
+
+  #winner-banner{
+    min-height: 22px;
+    font-size: 14px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<h1>Sorting Visualizer</h1>
+
+<div id="controls">
+  <div class="ctrl-group">
+    <label>Layout</label>
+    <select id="layoutSelect">
+      <option value="linear">Linear</option>
+      <option value="radial">Radial</option>
+    </select>
+  </div>
+
+  <div class="ctrl-group">
+    <label>Array Size</label>
+    <input type="range" id="sizeSlider" min="8" max="120" value="40">
+  </div>
+
+  <div class="ctrl-group">
+    <label>Speed</label>
+    <input type="range" id="speedSlider" min="1" max="200" value="40">
+  </div>
+
+  <div class="ctrl-group">
+    <label>Distribution</label>
+    <select id="distSelect">
+      <option value="random">Random</option>
+      <option value="nearlysorted">Nearly Sorted</option>
+      <option value="reversed">Reversed</option>
+      <option value="fewunique">Few Unique</option>
+    </select>
+  </div>
+
+  <div class="ctrl-group">
+    <label>&nbsp;</label>
+    <div class="toggle-row">
+      <label><input type="checkbox" id="raceToggle"> Race Mode</label>
+      <label><input type="checkbox" id="soundToggle"> Sound</label>
+    </div>
+  </div>
+
+  <div class="ctrl-group">
+    <label>&nbsp;</label>
+    <div class="toggle-row">
+      <button onclick="init()">New Array</button>
+      <button onclick="play()">Play</button>
+      <button class="secondary" onclick="stopAll()">Stop</button>
+    </div>
+  </div>
+</div>
+
+<div id="winner-banner"></div>
+
+<div id="arena">
+  <div class="lane" id="laneA">
+    <div class="lane-header">
+      <span>Lane A — <span class="algo-name" id="algoNameA"></span></span>
+      <select id="algoSelectA">
+        <option value="bubble">Bubble Sort</option>
+        <option value="selection">Selection Sort</option>
+        <option value="insertion">Insertion Sort</option>
+        <option value="merge">Merge Sort</option>
+        <option value="quick">Quick Sort</option>
+      </select>
+    </div>
+    <div class="vizbox linear" id="vizA"></div>
+    <div class="stats">
+      <span>Comparisons: <b id="compsA">0</b></span>
+      <span>Swaps: <b id="swapsA">0</b></span>
+      <span>Time: <b id="timeA">0ms</b></span>
+    </div>
+  </div>
+
+  <div class="lane" id="laneB" style="display:none;">
+    <div class="lane-header">
+      <span>Lane B — <span class="algo-name" id="algoNameB"></span></span>
+      <select id="algoSelectB">
+        <option value="bubble">Bubble Sort</option>
+        <option value="selection">Selection Sort</option>
+        <option value="insertion">Insertion Sort</option>
+        <option value="merge" selected>Merge Sort</option>
+        <option value="quick">Quick Sort</option>
+      </select>
+    </div>
+    <div class="vizbox linear" id="vizB"></div>
+    <div class="stats">
+      <span>Comparisons: <b id="compsB">0</b></span>
+      <span>Swaps: <b id="swapsB">0</b></span>
+      <span>Time: <b id="timeB">0ms</b></span>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+let sharedArray = [];           // the canonical starting array each lane copies from
+let lanes = {};                 // { A: {...laneState}, B: {...laneState} }
+let layoutMode = "linear";
+let isPlaying = false;
+
+const els = {
+  layoutSelect: document.getElementById('layoutSelect'),
+  sizeSlider: document.getElementById('sizeSlider'),
+  speedSlider: document.getElementById('speedSlider'),
+  distSelect: document.getElementById('distSelect'),
+  raceToggle: document.getElementById('raceToggle'),
+  soundToggle: document.getElementById('soundToggle'),
+  laneB: document.getElementById('laneB'),
+  algoSelectA: document.getElementById('algoSelectA'),
+  algoSelectB: document.getElementById('algoSelectB'),
+};
+
+const ALGO_LABELS = {
+  bubble: "Bubble Sort",
+  selection: "Selection Sort",
+  insertion: "Insertion Sort",
+  merge: "Merge Sort",
+  quick: "Quick Sort",
+};
+
+/* ============================================================
+   AUDIO (simple pitch-mapped beep)
+   ============================================================ */
+let audioCtx = null;
+function beep(value){
+  if(!els.soundToggle.checked) return;
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.frequency.value = 120 + value * 600;
+  osc.type = "sine";
+  gain.gain.value = 0.05;
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.08);
+  osc.stop(audioCtx.currentTime + 0.08);
+}
+
+/* ============================================================
+   ARRAY GENERATION
+   ============================================================ */
+function generateArray(n, dist){
+  const arr = [];
+  if(dist === "random"){
+    for(let i=0;i<n;i++) arr.push(Math.random());
+  } else if(dist === "reversed"){
+    for(let i=0;i<n;i++) arr.push((n-i)/n);
+  } else if(dist === "nearlysorted"){
+    for(let i=0;i<n;i++) arr.push(i/n);
+    // a handful of random swaps to perturb it
+    for(let k=0;k<Math.max(2, Math.floor(n*0.08));k++){
+      const i = Math.floor(Math.random()*n);
+      const j = Math.floor(Math.random()*n);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  } else if(dist === "fewunique"){
+    const buckets = Math.max(3, Math.floor(n/6));
+    for(let i=0;i<n;i++) arr.push(Math.floor(Math.random()*buckets)/buckets);
+  }
+  return arr;
+}
+
+/* ============================================================
+   SORTING ALGORITHMS
+   Each returns a list of "moves": {indices:[...], type: "comp"|"swap"|"overwrite", values?:[...]}
+   They operate on a *copy* and don't mutate the shared array.
+   ============================================================ */
+
+function bubbleSort(array){
+  const moves = [];
+  let swapped;
+  do{
+    swapped = false;
+    for(let i=1;i<array.length;i++){
+      moves.push({indices:[i-1,i], type:"comp"});
+      if(array[i-1] > array[i]){
+        swapped = true;
+        moves.push({indices:[i-1,i], type:"swap"});
+        [array[i-1], array[i]] = [array[i], array[i-1]];
+      }
+    }
+  } while(swapped);
+  return moves;
+}
+
+function selectionSort(array){
+  const moves = [];
+  for(let i=0;i<array.length;i++){
+    let minIdx = i;
+    for(let j=i+1;j<array.length;j++){
+      moves.push({indices:[minIdx,j], type:"comp"});
+      if(array[j] < array[minIdx]) minIdx = j;
+    }
+    if(minIdx !== i){
+      moves.push({indices:[i,minIdx], type:"swap"});
+      [array[i], array[minIdx]] = [array[minIdx], array[i]];
+    }
+  }
+  return moves;
+}
+
+function insertionSort(array){
+  const moves = [];
+  for(let i=1;i<array.length;i++){
+    let j = i;
+    while(j>0){
+      moves.push({indices:[j-1,j], type:"comp"});
+      if(array[j-1] > array[j]){
+        moves.push({indices:[j-1,j], type:"swap"});
+        [array[j-1], array[j]] = [array[j], array[j-1]];
+        j--;
+      } else break;
+    }
+  }
+  return moves;
+}
+
+function mergeSort(array){
+  const moves = [];
+  const a = array.slice();
+
+  function merge(lo, mid, hi){
+    const left = a.slice(lo, mid+1);
+    const right = a.slice(mid+1, hi+1);
+    let i=0, j=0, k=lo;
+    while(i<left.length && j<right.length){
+      moves.push({indices:[lo+i, mid+1+j], type:"comp"});
+      if(left[i] <= right[j]){
+        a[k] = left[i];
+        moves.push({indices:[k], type:"overwrite", values:[a[k]]});
+        i++;
+      } else {
+        a[k] = right[j];
+        moves.push({indices:[k], type:"overwrite", values:[a[k]]});
+        j++;
+      }
+      k++;
+    }
+    while(i<left.length){
+      a[k] = left[i];
+      moves.push({indices:[k], type:"overwrite", values:[a[k]]});
+      i++; k++;
+    }
+    while(j<right.length){
+      a[k] = right[j];
+      moves.push({indices:[k], type:"overwrite", values:[a[k]]});
+      j++; k++;
+    }
+  }
+
+  function sort(lo, hi){
+    if(lo >= hi) return;
+    const mid = Math.floor((lo+hi)/2);
+    sort(lo, mid);
+    sort(mid+1, hi);
+    merge(lo, mid, hi);
+  }
+
+  sort(0, a.length-1);
+  return moves;
+}
+
+function quickSort(array){
+  const moves = [];
+  const a = array.slice();
+
+  function partition(lo, hi){
+    const pivot = a[hi];
+    let i = lo;
+    for(let j=lo;j<hi;j++){
+      moves.push({indices:[j,hi], type:"comp"});
+      if(a[j] < pivot){
+        moves.push({indices:[i,j], type:"swap"});
+        [a[i], a[j]] = [a[j], a[i]];
+        i++;
+      }
+    }
+    moves.push({indices:[i,hi], type:"swap"});
+    [a[i], a[hi]] = [a[hi], a[i]];
+    return i;
+  }
+
+  function sort(lo, hi){
+    if(lo >= hi) return;
+    const p = partition(lo, hi);
+    sort(lo, p-1);
+    sort(p+1, hi);
+  }
+
+  sort(0, a.length-1);
+  return moves;
+}
+
+const ALGORITHMS = {
+  bubble: bubbleSort,
+  selection: selectionSort,
+  insertion: insertionSort,
+  merge: mergeSort,
+  quick: quickSort,
+};
+
+/* ============================================================
+   COLOR — gradient mapped to value (0..1) -> hue
+   ============================================================ */
+function colorForValue(v){
+  // hue sweep from blue(220) -> magenta(300) -> red... keep it punchy, blue to pink/orange
+  const hue = 200 - v * 160; // 200 (blue) down to ~40 (orange) as value increases
+  return `hsl(${hue}, 80%, 60%)`;
+}
+const HIGHLIGHT_COLOR = "#ff4d6d";
+const DONE_COLOR_BOOST = "#33d17a";
+
+/* ============================================================
+   LANE MANAGEMENT
+   ============================================================ */
+function createLane(id){
+  return {
+    id,
+    array: [],
+    moves: [],
+    comps: 0,
+    swaps: 0,
+    startTime: 0,
+    finished: false,
+    vizEl: document.getElementById('viz' + id),
+    compsEl: document.getElementById('comps' + id),
+    swapsEl: document.getElementById('swaps' + id),
+    timeEl: document.getElementById('time' + id),
+    algoNameEl: document.getElementById('algoName' + id),
+    timerHandle: null,
+  };
+}
+
+function activeLaneIds(){
+  return els.raceToggle.checked ? ['A','B'] : ['A'];
+}
+
+function init(){
+  stopAll();
+  const n = parseInt(els.sizeSlider.value, 10);
+  const dist = els.distSelect.value;
+  sharedArray = generateArray(n, dist);
+
+  els.laneB.style.display = els.raceToggle.checked ? 'flex' : 'none';
+
+  lanes = {};
+  for(const id of activeLaneIds()){
+    const lane = createLane(id);
+    lane.array = sharedArray.slice();
+    lanes[id] = lane;
+    renderLane(lane);
+    lane.compsEl.textContent = '0';
+    lane.swapsEl.textContent = '0';
+    lane.timeEl.textContent = '0ms';
+  }
+  document.getElementById('winner-banner').textContent = '';
+}
+
+function play(){
+  if(isPlaying) return;
+  isPlaying = true;
+  document.getElementById('winner-banner').textContent = '';
+
+  for(const id of activeLaneIds()){
+    const lane = lanes[id];
+    if(!lane){ continue; }
+    const algoKey = id === 'A' ? els.algoSelectA.value : els.algoSelectB.value;
+    lane.algoNameEl.textContent = ALGO_LABELS[algoKey];
+    const algoFn = ALGORITHMS[algoKey];
+    const copy = lane.array.slice();
+    lane.moves = algoFn(copy);
+    lane.comps = 0;
+    lane.swaps = 0;
+    lane.finished = false;
+    lane.startTime = performance.now();
+    animateLane(lane);
+  }
+}
+
+function stopAll(){
+  isPlaying = false;
+  for(const id in lanes){
+    if(lanes[id].timerHandle){
+      clearTimeout(lanes[id].timerHandle);
+      lanes[id].timerHandle = null;
+    }
+  }
+}
+
+function animateLane(lane){
+  if(lane.moves.length === 0){
+    lane.finished = true;
+    lane.timeEl.textContent = Math.round(performance.now() - lane.startTime) + 'ms';
+    renderLane(lane);
+    checkRaceWinner();
+    return;
+  }
+  const move = lane.moves.shift();
+  const indices = move.indices;
+
+  if(move.type === "swap"){
+    const [i,j] = indices;
+    [lane.array[i], lane.array[j]] = [lane.array[j], lane.array[i]];
+    lane.swaps++;
+    lane.swapsEl.textContent = lane.swaps;
+    beep(lane.array[i]);
+  } else if(move.type === "comp"){
+    lane.comps++;
+    lane.compsEl.textContent = lane.comps;
+  } else if(move.type === "overwrite"){
+    lane.array[indices[0]] = move.values[0];
+    lane.swaps++;
+    lane.swapsEl.textContent = lane.swaps;
+    beep(lane.array[indices[0]]);
+  }
+
+  renderLane(lane, move);
+
+  const speed = 210 - parseInt(els.speedSlider.value, 10); // invert: higher slider = faster
+  lane.timerHandle = setTimeout(() => animateLane(lane), Math.max(1, speed));
+}
+
+function checkRaceWinner(){
+  if(!els.raceToggle.checked) return;
+  const a = lanes['A'], b = lanes['B'];
+  if(!a || !b) return;
+  if(a.finished && b.finished){
+    const banner = document.getElementById('winner-banner');
+    if(a.timeEl.textContent === b.timeEl.textContent){
+      banner.textContent = "It's a tie!";
+    } else {
+      const aTime = parseInt(a.timeEl.textContent);
+      const bTime = parseInt(b.timeEl.textContent);
+      const winner = aTime < bTime ? `Lane A (${a.algoNameEl.textContent})` : `Lane B (${b.algoNameEl.textContent})`;
+      banner.textContent = `🏆 ${winner} wins!`;
+    }
+  }
+}
+
+/* ============================================================
+   RENDERING — linear & radial
+   ============================================================ */
+function renderLane(lane, move){
+  if(layoutMode === "linear"){
+    renderLinear(lane, move);
+  } else {
+    renderRadial(lane, move);
+  }
+}
+
+function renderLinear(lane, move){
+  const box = lane.vizEl;
+  box.className = "vizbox linear";
+  box.innerHTML = "";
+  const highlighted = move ? move.indices : [];
+  for(let i=0;i<lane.array.length;i++){
+    const bar = document.createElement('div');
+    bar.classList.add('bar');
+    const v = lane.array[i];
+    bar.style.height = (v*100) + "%";
+    bar.style.backgroundColor = highlighted.includes(i) ? HIGHLIGHT_COLOR : colorForValue(v);
+    box.appendChild(bar);
+  }
+}
+
+function renderRadial(lane, move){
+  const box = lane.vizEl;
+  box.className = "vizbox radial";
+  const n = lane.array.length;
+  const highlighted = move ? move.indices : [];
+
+  const size = 340;
+  const cx = size/2, cy = size/2;
+  const innerR = size * 0.12;
+  const maxBarLen = size * 0.38;
+  const angleStep = (Math.PI * 2) / n;
+
+  let svg = `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">`;
+  for(let i=0;i<n;i++){
+    const v = lane.array[i];
+    const angle = i * angleStep - Math.PI/2;
+    const len = innerR + v * maxBarLen;
+    const x1 = cx + innerR * Math.cos(angle);
+    const y1 = cy + innerR * Math.sin(angle);
+    const x2 = cx + len * Math.cos(angle);
+    const y2 = cy + len * Math.sin(angle);
+    const color = highlighted.includes(i) ? HIGHLIGHT_COLOR : colorForValue(v);
+    const strokeW = Math.max(2, (size / n) * 0.7);
+    svg += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${color}" stroke-width="${strokeW.toFixed(2)}" stroke-linecap="round"/>`;
+  }
+  svg += `</svg>`;
+  box.innerHTML = svg;
+}
+
+/* ============================================================
+   EVENT WIRING
+   ============================================================ */
+els.layoutSelect.addEventListener('change', () => {
+  layoutMode = els.layoutSelect.value;
+  for(const id in lanes) renderLane(lanes[id]);
+});
+
+els.raceToggle.addEventListener('change', () => {
+  els.laneB.style.display = els.raceToggle.checked ? 'flex' : 'none';
+  init();
+});
+
+els.sizeSlider.addEventListener('change', init);
+els.distSelect.addEventListener('change', init);
+
+/* init on load */
+init();
+</script>
+</body>
+</html>
